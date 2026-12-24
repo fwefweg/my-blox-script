@@ -499,7 +499,113 @@ RunService.Heartbeat:Connect(function()
         end
     end
 end)
+-- ===== УЛУЧШЕННЫЙ АВТОФАРМ =====
+local VIM = game:GetService("VirtualInputManager")
 
+local function getEnemiesContainer()
+    local e = Workspace:FindFirstChild("Enemies")
+    if e then return e end
+    local wo = Workspace:FindFirstChild("_WorldOrigin")
+    if wo and wo:FindFirstChild("Enemies") then return wo.Enemies end
+    return Workspace
+end
+
+function getNearestEnemy(maxDist)
+    local char = LP.Character
+    if not char then return nil end
+    local root = char:FindFirstChild("HumanoidRootPart")
+    if not root then return nil end
+
+    local container = getEnemiesContainer()
+    local best, bestDist = nil, maxDist or 1500
+
+    local function checkModel(e)
+        if not e or e == char then return end
+        local hum = e:FindFirstChildOfClass("Humanoid")
+        local hrp = e:FindFirstChild("HumanoidRootPart")
+        if hum and hrp and hum.Health > 0 then
+            local d = (hrp.Position - root.Position).Magnitude
+            if d < bestDist then
+                best, bestDist = e, d
+            end
+        end
+    end
+
+    for _, e in ipairs(container:GetChildren()) do
+        if e:IsA("Model") then checkModel(e) end
+    end
+
+    if not best then
+        for _, e in ipairs(Workspace:GetDescendants()) do
+            if e:IsA("Model") and e:FindFirstChild("HumanoidRootPart") and e:FindFirstChildOfClass("Humanoid") then
+                checkModel(e)
+                if best and bestDist < 80 then break end
+            end
+        end
+    end
+
+    return best, bestDist
+end
+
+local function equipBestTool()
+    local char = LP.Character
+    if not char then return nil end
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    if not hum then return nil end
+    local current = char:FindFirstChildOfClass("Tool")
+    if current then return current end
+    local bp = LP:FindFirstChild("Backpack")
+    if bp then
+        for _, t in ipairs(bp:GetChildren()) do
+            if t:IsA("Tool") then
+                hum:EquipTool(t)
+                return t
+            end
+        end
+    end
+    return nil
+end
+
+local function attackOnce()
+    local tool = equipBestTool()
+    if tool then
+        pcall(function() tool:Activate() end)
+    end
+    pcall(function()
+        VIM:SendMouseButtonEvent(0, 0, 0, true, game, 1)
+        VIM:SendMouseButtonEvent(0, 0, 0, false, game, 1)
+    end)
+    for _, key in ipairs({"Z","X","C","V","F"}) do
+        pcall(function()
+            VIM:SendKeyEvent(true, key, false, game)
+            task.wait(0.03)
+            VIM:SendKeyEvent(false, key, false, game)
+        end)
+    end
+end
+
+local lastFarm = 0
+local attackCounter = 0
+
+RunService.Heartbeat:Connect(function()
+    local now = tick()
+    if state.autoFarm and now - lastFarm > 0.12 then
+        lastFarm = now
+        local enemy, dist = getNearestEnemy(1500)
+        if enemy then
+            local hrp = enemy:FindFirstChild("HumanoidRootPart")
+            local root = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+            if hrp and root then
+                root.CFrame = CFrame.new(hrp.Position + Vector3.new(0, 4, 4), hrp.Position)
+                attackOnce()
+                attackCounter = attackCounter + 1
+                setStatus(string.format("Фарм: %s | дист %.0f | атак: %d", enemy.Name, dist or 0, attackCounter))
+            end
+        else
+            setStatus("Фарм: враги не найдены (подойди к острову/мобам)")
+        end
+    end
+end)
 RunService.Heartbeat:Connect(function()
     local char = LP.Character
     if char and char:FindFirstChild("Humanoid") then
