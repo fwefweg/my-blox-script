@@ -86,11 +86,14 @@ local function getNearestEnemy(bossOnly, wantedName)
     return nearest
 end
 
+-- Use the currently equipped tool first. If none is equipped, equip one tool
+-- from the Backpack and wait until Roblox actually parents it to the character.
+-- For predictable results, manually equip the sword/fighting style you want to use.
 local function equipAvailableTool()
     local character = getCharacter()
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")
     if not character or not humanoid then
-        return nil
+        return nil, "Character or Humanoid is unavailable"
     end
 
     local equipped = character:FindFirstChildOfClass("Tool")
@@ -99,23 +102,52 @@ local function equipAvailableTool()
     end
 
     local backpack = LocalPlayer:FindFirstChildOfClass("Backpack")
-    local tool = backpack and backpack:FindFirstChildOfClass("Tool")
-    if tool then
-        pcall(function()
-            humanoid:EquipTool(tool)
-        end)
-        return tool
+    if not backpack then
+        return nil, "Backpack is unavailable"
     end
-    return nil
+
+    local tool = backpack:FindFirstChildOfClass("Tool")
+    if not tool then
+        return nil, "No Tool found. Equip a sword or fighting style first"
+    end
+
+    local ok, err = pcall(function()
+        humanoid:EquipTool(tool)
+    end)
+    if not ok then
+        return nil, "Could not equip " .. tool.Name .. ": " .. tostring(err)
+    end
+
+    local deadline = os.clock() + 0.75
+    while os.clock() < deadline and tool.Parent ~= character do
+        task.wait(0.03)
+    end
+
+    if tool.Parent ~= character then
+        return nil, "Tool did not equip: " .. tool.Name
+    end
+
+    return tool
 end
 
 local function attackOnce()
-    local tool = equipAvailableTool()
-    if tool then
-        pcall(function()
-            tool:Activate()
-        end)
+    local tool, reason = equipAvailableTool()
+    if not tool then
+        return false, reason or "No weapon available"
     end
+
+    -- Activate briefly, then release so the next cycle can trigger another hit.
+    local ok, err = pcall(function()
+        tool:Activate()
+        task.wait(0.12)
+        tool:Deactivate()
+    end)
+
+    if not ok then
+        return false, "Attack failed with " .. tool.Name .. ": " .. tostring(err)
+    end
+
+    return true, tool.Name
 end
 
 local function applyNoclip()
@@ -489,11 +521,19 @@ end
                     local targetRoot = target:FindFirstChild("HumanoidRootPart")
                     local humanoid = target:FindFirstChildOfClass("Humanoid")
                     if targetRoot and humanoid and humanoid.Health > 0 then
+                        -- Stay close to the target and face it; the old 7-stud
+                        -- vertical offset could leave some weapons out of range.
                         pcall(function()
-                            root.CFrame = targetRoot.CFrame * CFrame.new(0, 7, 2)
+                            local attackPosition = targetRoot.Position + Vector3.new(0, 2.5, 0)
+                            root.CFrame = CFrame.lookAt(attackPosition, targetRoot.Position)
                         end)
-                        attackOnce()
-                        setStatus("Target: " .. target.Name)
+
+                        local attacked, attackInfo = attackOnce()
+                        if attacked then
+                            setStatus("Target: " .. target.Name .. " | Tool: " .. attackInfo)
+                        else
+                            setStatus(attackInfo)
+                        end
                     end
                 else
                     setStatus(State.BossFarm and "No boss found nearby/in Enemies" or "No live enemies found")
