@@ -1,22 +1,37 @@
--- Blox Fruits | Self-written AutoFarm (Overcast Edition)
+-- Blox Fruits | Panda Hub (Key System + Iridium-style UI)
+-- Inject -> key window -> hub (Home / Farm / Resources / Teleports / Settings)
+
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local VIM = game:GetService("VirtualInputManager")
 local LP = Players.LocalPlayer
+local PlayerGui = LP:WaitForChild("PlayerGui")
 
+-- remove previous instances
+for _, guiName in ipairs({"PandaHub", "BF_AutoFarm"}) do
+    local old = PlayerGui:FindFirstChild(guiName)
+    if old then old:Destroy() end
+end
+
+-- ===== ЦВЕТА =====
 local C = {
-    bgTop = Color3.fromRGB(72,78,92),
-    bgBottom = Color3.fromRGB(120,130,148),
-    panel = Color3.fromRGB(88,96,112),
-    panelAlt = Color3.fromRGB(104,113,130),
-    mist = Color3.fromRGB(180,190,205),
-    text = Color3.fromRGB(235,240,248),
-    rain = Color3.fromRGB(150,200,235),
-    border = Color3.fromRGB(140,150,170),
+    bg = Color3.fromRGB(11, 14, 20),
+    bgSide = Color3.fromRGB(8, 11, 16),
+    panel = Color3.fromRGB(19, 24, 34),
+    panel2 = Color3.fromRGB(27, 34, 48),
+    hover = Color3.fromRGB(38, 48, 68),
+    stroke = Color3.fromRGB(48, 60, 82),
+    text = Color3.fromRGB(240, 244, 250),
+    dim = Color3.fromRGB(150, 162, 182),
+    accent = Color3.fromRGB(130, 180, 255),
+    green = Color3.fromRGB(90, 220, 140),
+    red = Color3.fromRGB(240, 95, 105),
+    rain = Color3.fromRGB(150, 200, 235),
 }
 
+-- ===== ДАННЫЕ =====
 local seas = {
     [1] = {
         islands = {"Starter Island","Jungle Island","Pirate Village","Desert","Frozen Village","Marine Fortress","Skylands","Prison","Colosseum","Magma Village","Underwater City","Upper Skylands","Fountain City"},
@@ -50,149 +65,80 @@ local state = {
     islandSea = 1,
 }
 
-local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "BF_AutoFarm"
-ScreenGui.ResetOnSpawn = false
-ScreenGui.IgnoreGuiInset = true
-ScreenGui.Parent = LP:WaitForChild("PlayerGui")
+-- ===== 20 КЛЮЧЕЙ =====
+local KEYS = {
+    ["PANDA-7F3K-9QX2"] = true,
+    ["PANDA-M4T8-2ZR6"] = true,
+    ["PANDA-X9P2-5VW1"] = true,
+    ["PANDA-Q6N3-8JHD"] = true,
+    ["PANDA-B2C7-4LKY"] = true,
+    ["PANDA-H5W1-3NFP"] = true,
+    ["PANDA-Z8R4-6TGC"] = true,
+    ["PANDA-V3J9-7MXD"] = true,
+    ["PANDA-D6Y2-1KSQ"] = true,
+    ["PANDA-N9G5-8BHP"] = true,
+    ["PANDA-K4L2-6WRT"] = true,
+    ["PANDA-T7S1-9XZC"] = true,
+    ["PANDA-F2Q8-4VNM"] = true,
+    ["PANDA-C5X3-7BJD"] = true,
+    ["PANDA-P8K6-2HGY"] = true,
+    ["PANDA-R1Z4-5TWL"] = true,
+    ["PANDA-W6V9-3FNQ"] = true,
+    ["PANDA-G3M7-8XKS"] = true,
+    ["PANDA-J9D2-4CPR"] = true,
+    ["PANDA-L5B8-6ZHV"] = true,
+}
 
-local Main = Instance.new("Frame")
-Main.Size = UDim2.new(0, 340, 0, 540)
-Main.Position = UDim2.new(0, 24, 0, 60)
-Main.BackgroundColor3 = C.bgBottom
-Main.BorderSizePixel = 0
-Main.Active = true
-Main.Draggable = true
-Main.ClipsDescendants = true
-Main.Parent = ScreenGui
-
-local grad = Instance.new("UIGradient")
-grad.Rotation = 90
-grad.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, C.bgTop),
-    ColorSequenceKeypoint.new(0.55, C.panel),
-    ColorSequenceKeypoint.new(1, C.bgBottom)
-})
-grad.Parent = Main
-
-local Title = Instance.new("TextLabel")
-Title.Size = UDim2.new(1, 0, 0, 38)
-Title.BackgroundColor3 = C.panel
-Title.BackgroundTransparency = 0.25
-Title.BorderSizePixel = 0
-Title.Text = "☁  BLOX FRUITS  •  AUTOFARM"
-Title.TextColor3 = C.text
-Title.Font = Enum.Font.GothamMedium
-Title.TextSize = 14
-Title.Parent = Main
-
-local TabsFrame = Instance.new("Frame")
-TabsFrame.Size = UDim2.new(1, -16, 0, 30)
-TabsFrame.Position = UDim2.new(0, 8, 0, 44)
-TabsFrame.BackgroundTransparency = 1
-TabsFrame.Parent = Main
-
-local tabNames = {"Фарм", "Ресурсы", "Телепорты", "Настройки"}
-local tabButtons = {}
-local tabFrames = {}
-
-for i, name in ipairs(tabNames) do
-    local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(0, 78, 1, 0)
-    btn.Position = UDim2.new(0, (i-1)*80, 0, 0)
-    btn.BackgroundColor3 = C.panelAlt
-    btn.BackgroundTransparency = 0.15
-    btn.BorderSizePixel = 0
-    btn.Text = name
-    btn.TextColor3 = C.text
-    btn.Font = Enum.Font.Gotham
-    btn.TextSize = 11
-    btn.AutoButtonColor = false
-    btn.Parent = TabsFrame
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 6)
-    corner.Parent = btn
-    tabButtons[i] = btn
-    btn.MouseEnter:Connect(function()
-        TweenService:Create(btn, TweenInfo.new(0.15), {BackgroundTransparency = 0.02, BackgroundColor3 = C.mist}):Play()
-    end)
-    btn.MouseLeave:Connect(function()
-        TweenService:Create(btn, TweenInfo.new(0.15), {BackgroundTransparency = 0.15, BackgroundColor3 = C.panelAlt}):Play()
-    end)
-end
-
-local Content = Instance.new("Frame")
-Content.Size = UDim2.new(1, -16, 1, -110)
-Content.Position = UDim2.new(0, 8, 0, 80)
-Content.BackgroundTransparency = 1
-Content.Parent = Main
-
-for i = 1, 4 do
-    local f = Instance.new("Frame")
-    f.Size = UDim2.new(1, 0, 1, 0)
-    f.BackgroundTransparency = 1
-    f.Visible = false
-    f.Parent = Content
-    tabFrames[i] = f
-end
-
-local function selectTab(idx)
-    for i, f in ipairs(tabFrames) do f.Visible = (i == idx) end
-    for i, b in ipairs(tabButtons) do
-        b.BackgroundColor3 = (i == idx) and C.mist or C.panelAlt
-        b.BackgroundTransparency = (i == idx) and 0.05 or 0.15
+-- ===== ХЕЛПЕРЫ =====
+local function mk(class, props, parent)
+    local o = Instance.new(class)
+    for k, v in pairs(props) do
+        o[k] = v
     end
+    if parent then o.Parent = parent end
+    return o
 end
 
-for i, btn in ipairs(tabButtons) do
-    btn.MouseButton1Click:Connect(function() selectTab(i) end)
+local function corner(o, r)
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, r or 8)
+    c.Parent = o
+    return c
 end
 
-local Status = Instance.new("TextLabel")
-Status.Size = UDim2.new(1, -20, 0, 24)
-Status.Position = UDim2.new(0, 10, 1, -28)
-Status.BackgroundTransparency = 1
-Status.Text = ""
-Status.TextColor3 = C.rain
-Status.Font = Enum.Font.Gotham
-Status.TextSize = 11
-Status.TextXAlignment = Enum.TextXAlignment.Left
-Status.Parent = Main
-
-local function setStatus(t) Status.Text = t end
-
-local function makeButton(parent, text, callback, y)
-    local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(1, -12, 0, 30)
-    btn.Position = UDim2.new(0, 6, 0, y or 0)
-    btn.BackgroundColor3 = C.panelAlt
-    btn.BackgroundTransparency = 0.15
-    btn.BorderSizePixel = 0
-    btn.Text = text
-    btn.TextColor3 = C.text
-    btn.Font = Enum.Font.Gotham
-    btn.TextSize = 11
-    btn.AutoButtonColor = false
-    btn.Parent = parent
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 6)
-    corner.Parent = btn
-    local stroke = Instance.new("UIStroke")
-    stroke.Color = C.border
-    stroke.Thickness = 1
-    stroke.Transparency = 0.6
-    stroke.Parent = btn
-    btn.MouseEnter:Connect(function()
-        TweenService:Create(btn, TweenInfo.new(0.15), {BackgroundTransparency = 0.02, BackgroundColor3 = C.mist}):Play()
-    end)
-    btn.MouseLeave:Connect(function()
-        TweenService:Create(btn, TweenInfo.new(0.15), {BackgroundTransparency = 0.15, BackgroundColor3 = C.panelAlt}):Play()
-    end)
-    btn.MouseButton1Click:Connect(function() callback(btn) end)
-    return btn
+local function stroke(o, col, trans, thick)
+    local s = Instance.new("UIStroke")
+    s.Color = col or C.stroke
+    s.Transparency = trans or 0.4
+    s.Thickness = thick or 1
+    s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    s.Parent = o
+    return s
 end
 
--- ===== ПОИСК =====
+local function hex(c)
+    return string.format("%02X%02X%02X",
+        math.floor(c.R * 255 + 0.5),
+        math.floor(c.G * 255 + 0.5),
+        math.floor(c.B * 255 + 0.5))
+end
+
+local function fmtNum(n)
+    if type(n) ~= "number" then return "—" end
+    if n ~= n or n == math.huge or n == -math.huge then return tostring(n) end
+    local s = tostring(math.floor(n + 0.5)):reverse():gsub("(%d%d%d)", "%1 "):reverse()
+    return (s:gsub("^%s+", ""))
+end
+
+local ScreenGui = mk("ScreenGui", {
+    Name = "PandaHub",
+    ResetOnSpawn = false,
+    IgnoreGuiInset = true,
+    DisplayOrder = 999,
+    ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+}, PlayerGui)
+
+-- ===== ПОИСК / ТЕЛЕПОРТ / АТАКА =====
 local function getEnemiesContainer()
     local e = Workspace:FindFirstChild("Enemies")
     if e then return e end
@@ -286,7 +232,6 @@ local function teleportTo(pos)
     return false
 end
 
--- ===== АТАКА =====
 local function getToolByType(t)
     local bp = LP:FindFirstChild("Backpack")
     if not bp then return nil end
@@ -384,190 +329,896 @@ local function getNearestBoss(maxDist)
     return best, bestDist
 end
 
--- ===== ВКЛАДКА ФАРМ =====
-local farmFrame = tabFrames[1]
-local y = 4
-local function addFarmToggle(text, key, callback)
-    local btn = makeButton(farmFrame, text, function(b)
-        state[key] = not state[key]
-        b.Text = text .. (state[key] and " ВКЛ" or " ВЫКЛ")
-        if callback then callback() end
-    end, y)
-    btn.Text = text .. " ВЫКЛ"
-    y = y + 34
-end
+local MATERIAL_KEYWORDS = {"Material","Leather","Iron","Wood","Obsidian","Magma Ore","Fish Tail","Angel Wings","Dragon Scale","Gun Powder","String","Pirate Belt","Demonic Wisp","Conjured Cocoa","Mini Tushita","Rainbow Reindeer"}
 
-addFarmToggle("🌫 Автофарм", "autoFarm")
-addFarmToggle("👹 Авто-босс", "autoBoss")
-addFarmToggle("⚔ Авто-мастерство", "autoMastery")
-makeButton(farmFrame, "Тип: Melee", function(b)
-    local types = {"Melee","Sword","Gun","Fruit"}
-    local idx = 1
-    for i, t in ipairs(types) do if t == state.masteryType then idx = i break end end
-    idx = idx % #types + 1
-    state.masteryType = types[idx]
-    b.Text = "Тип: " .. state.masteryType
-end, y)
-y = y + 34
-addFarmToggle("🐟 Авто-рыбалка", "autoFish", function()
-    if state.autoFish then
-        task.spawn(function()
-            while state.autoFish do
-                pcall(function()
-                    VIM:SendKeyEvent(true, "E", false, game)
-                    task.wait(0.05)
-                    VIM:SendKeyEvent(false, "E", false, game)
-                end)
-                task.wait(0.8)
-                pcall(function()
-                    VIM:SendKeyEvent(true, "A", false, game)
-                    task.wait(0.15)
-                    VIM:SendKeyEvent(false, "A", false, game)
-                end)
-                pcall(function()
-                    VIM:SendKeyEvent(true, "D", false, game)
-                    task.wait(0.15)
-                    VIM:SendKeyEvent(false, "D", false, game)
-                end)
-                task.wait(0.4)
-            end
-        end)
-    end
-end)
-makeButton(farmFrame, "➤ TP Factory Raid", function()
-    local v, part = findIslandModel("Factory")
-    if v and part then teleportTo(part.Position); setStatus("TP Factory") else setStatus("Factory не найден") end
-end, y)
-y = y + 34
-makeButton(farmFrame, "➤ TP Pirate Village", function()
-    local v, part = findIslandModel("Pirate Village")
-    if v and part then teleportTo(part.Position); setStatus("TP Pirate Village") else setStatus("Pirate Village не найден") end
-end, y)
-
--- ===== ВКЛАДКА РЕСУРСЫ =====
-local resFrame = tabFrames[2]
-local ry = 4
-local function addResToggle(text, key, keywords)
-    local btn = makeButton(resFrame, text, function(b)
-        state[key] = not state[key]
-        b.Text = text .. (state[key] and " ВКЛ" or " ВЫКЛ")
-    end, ry)
-    btn.Text = text .. " ВЫКЛ"
-    ry = ry + 34
-end
-addResToggle("📦 Сундуки", "autoChest", {"Chest"})
-addResToggle("🍓 Ягоды", "autoBerry", {"Berry"})
-addResToggle("🦴 Кости", "autoBone", {"Bone"})
-addResToggle("🧱 Материалы", "autoMaterial", {"Material","Leather","Iron","Wood","Obsidian","Magma Ore","Fish Tail","Angel Wings","Dragon Scale","Gun Powder","String","Pirate Belt","Demonic Wisp","Conjured Cocoa","Mini Tushita","Rainbow Reindeer"})
-
--- ===== ВКЛАДКА ТЕЛЕПОРТЫ =====
-local tpFrame = tabFrames[3]
-local tpSea = 1
-local tpList = Instance.new("ScrollingFrame")
-tpList.Size = UDim2.new(1, 0, 1, -70)
-tpList.Position = UDim2.new(0, 0, 0, 34)
-tpList.BackgroundTransparency = 1
-tpList.BorderSizePixel = 0
-tpList.ScrollBarThickness = 4
-tpList.CanvasSize = UDim2.new(0, 0, 0, 0)
-tpList.Parent = tpFrame
-
-local tpLayout = Instance.new("UIListLayout")
-tpLayout.Padding = UDim.new(0, 5)
-tpLayout.SortOrder = Enum.SortOrder.LayoutOrder
-tpLayout.Parent = tpList
-
-local function fillTP(sea)
-    for _, ch in ipairs(tpList:GetChildren()) do if ch:IsA("TextButton") then ch:Destroy() end end
-    local list = seas[sea].islands
-    for _, name in ipairs(list) do
-        local b = makeButton(tpList, name, function()
-            local v, part = findIslandModel(name)
-            if v and part then teleportTo(part.Position); setStatus("TP: "..name) else setStatus("Не найден: "..name) end
-        end, 0)
-        b.Size = UDim2.new(1, -12, 0, 28)
-    end
-    tpList.CanvasSize = UDim2.new(0, 0, 0, #list * 33)
-end
-
-for i = 1, 3 do
-    local b = Instance.new("TextButton")
-    b.Size = UDim2.new(0, 96, 0, 26)
-    b.Position = UDim2.new(0, (i-1)*100, 0, 2)
-    b.BackgroundColor3 = C.panelAlt
-    b.BackgroundTransparency = 0.15
-    b.BorderSizePixel = 0
-    b.Text = i.." Море"
-    b.TextColor3 = C.text
-    b.Font = Enum.Font.Gotham
-    b.TextSize = 11
-    b.AutoButtonColor = false
-    b.Parent = tpFrame
-    local corner = Instance.new("UICorner"); corner.CornerRadius = UDim.new(0, 6); corner.Parent = b
-    b.MouseButton1Click:Connect(function()
-        tpSea = i
-        fillTP(i)
+-- ===== АВТО-РЫБАЛКА =====
+local fishRunning = false
+local function startFishLoop()
+    if fishRunning then return end
+    fishRunning = true
+    task.spawn(function()
+        while state.autoFish do
+            pcall(function()
+                VIM:SendKeyEvent(true, "E", false, game)
+                task.wait(0.05)
+                VIM:SendKeyEvent(false, "E", false, game)
+            end)
+            task.wait(0.8)
+            pcall(function()
+                VIM:SendKeyEvent(true, "A", false, game)
+                task.wait(0.15)
+                VIM:SendKeyEvent(false, "A", false, game)
+            end)
+            pcall(function()
+                VIM:SendKeyEvent(true, "D", false, game)
+                task.wait(0.15)
+                VIM:SendKeyEvent(false, "D", false, game)
+            end)
+            task.wait(0.4)
+        end
+        fishRunning = false
     end)
 end
 
--- ===== ВКЛАДКА НАСТРОЙКИ =====
-local setFrame = tabFrames[4]
-local sy = 4
-local function addSetting(text, callback)
-    local b = makeButton(setFrame, text, callback, sy)
-    sy = sy + 34
-    return b
-end
-local espBtn = addSetting("👁 ESP: ВЫКЛ", function(b)
-    state.esp = not state.esp
-    espFolder.Enabled = state.esp
-    b.Text = "👁 ESP: " .. (state.esp and "ВКЛ" or "ВЫКЛ")
-end)
-addSetting("⛆ Speed +20", function() state.speed = math.min(state.speed + 20, 200) end)
-addSetting("⛆ Speed -20", function() state.speed = math.max(state.speed - 20, 16) end)
-addSetting("☁ Jump +50", function() state.jump = math.min(state.jump + 50, 300) end)
-addSetting("☁ Jump -50", function() state.jump = math.max(state.jump - 50, 50) end)
-addSetting("✨ Auto Skill: ВКЛ", function(b)
-    state.autoSkill = not state.autoSkill
-    b.Text = "✨ Auto Skill: " .. (state.autoSkill and "ВКЛ" or "ВЫКЛ")
-end)
-
 -- ===== ESP =====
-local espFolder = Instance.new("Folder")
-espFolder.Name = "BF_AutoFarm_ESP"
-espFolder.Parent = ScreenGui
-espFolder.Enabled = false
+local espFolder = mk("Folder", {Name = "PandaHub_ESP"}, ScreenGui)
+local espBoxes = {}
+
+local function setESPEnabled(on)
+    state.esp = on
+    for _, box in pairs(espBoxes) do
+        if box and box.Parent then
+            box.Enabled = on
+        end
+    end
+end
 
 local function createESP(player)
     if player == LP then return end
+    if espBoxes[player] then
+        espBoxes[player]:Destroy()
+    end
     local box = Instance.new("BillboardGui")
-    box.Name = "ESP_"..player.Name
+    box.Name = "ESP_" .. player.Name
     box.Size = UDim2.new(0, 110, 0, 32)
     box.AlwaysOnTop = true
+    box.Enabled = state.esp
     box.Parent = espFolder
-    local label = Instance.new("TextLabel")
-    label.Size = UDim2.new(1, 0, 1, 0)
-    label.BackgroundTransparency = 1
-    label.Text = player.Name
-    label.TextColor3 = C.rain
-    label.TextStrokeColor3 = Color3.fromRGB(40,44,54)
-    label.TextStrokeTransparency = 0.3
-    label.Font = Enum.Font.GothamMedium
-    label.TextSize = 12
-    label.Parent = box
+    mk("TextLabel", {
+        Size = UDim2.new(1, 0, 1, 0),
+        BackgroundTransparency = 1,
+        Text = player.Name,
+        TextColor3 = C.rain,
+        TextStrokeColor3 = Color3.fromRGB(40, 44, 54),
+        TextStrokeTransparency = 0.3,
+        Font = Enum.Font.GothamMedium,
+        TextSize = 12,
+    }, box)
+    espBoxes[player] = box
     local function update()
         local char = player.Character
         local hrp = char and char:FindFirstChild("HumanoidRootPart")
-        box.Adornee = hrp or nil
+        box.Adornee = hrp
     end
     update()
     player.CharacterAdded:Connect(update)
+    player.CharacterRemoving:Connect(function()
+        box.Adornee = nil
+    end)
 end
 
 Players.PlayerAdded:Connect(createESP)
+Players.PlayerRemoving:Connect(function(p)
+    local box = espBoxes[p]
+    if box then
+        box:Destroy()
+        espBoxes[p] = nil
+    end
+end)
 for _, p in ipairs(Players:GetPlayers()) do createESP(p) end
 
--- ===== ЦИКЛЫ =====
+-- ===== СТАТЫ ДЛЯ HOME =====
+local function getStat(names)
+    local ls = LP:FindFirstChild("leaderstats")
+    if not ls then return nil end
+    for _, n in ipairs(names) do
+        local v = ls:FindFirstChild(n)
+        if v and v:IsA("ValueBase") then return v.Value end
+    end
+    return nil
+end
+
+local function getFruitName()
+    local function scan(container)
+        if not container then return nil end
+        for _, t in ipairs(container:GetChildren()) do
+            if t:IsA("Tool") then
+                local tip = tostring(t.ToolTip or "")
+                if tip:lower():find("fruit") then return tip end
+            end
+        end
+        return nil
+    end
+    local char = LP.Character
+    local bp = LP:FindFirstChild("Backpack")
+    local res = (char and scan(char)) or (bp and scan(bp))
+    if res then return res end
+    if char then
+        local equipped = char:FindFirstChildOfClass("Tool")
+        if equipped then return equipped.Name end
+    end
+    return "—"
+end
+
+local function getRace()
+    local ok, res = pcall(function()
+        local char = LP.Character
+        if char then
+            local v = char:FindFirstChild("Race")
+            if v then
+                if v:IsA("ValueBase") then return tostring(v.Value) end
+                return tostring(v.Name)
+            end
+        end
+        local v2 = LP:FindFirstChild("Race")
+        if v2 and v2:IsA("ValueBase") then return tostring(v2.Value) end
+        return nil
+    end)
+    if ok and res and res ~= "" then return res end
+    return "—"
+end
+
+local function getSea()
+    for _, attr in ipairs({"Sea", "CurrentSea", "sea"}) do
+        local ok, v = pcall(function() return LP:GetAttribute(attr) end)
+        if ok and v ~= nil then return tostring(v) end
+    end
+    return "1"
+end
+
+-- ===== ОКНО КЛЮЧА =====
+local KeyFrame = mk("Frame", {
+    Name = "KeyWindow",
+    Size = UDim2.new(0, 420, 0, 262),
+    Position = UDim2.new(0.5, 0, 0.5, 0),
+    AnchorPoint = Vector2.new(0.5, 0.5),
+    BackgroundColor3 = C.bg,
+    BackgroundTransparency = 0.02,
+    BorderSizePixel = 0,
+    Active = true,
+    Draggable = true,
+}, ScreenGui)
+corner(KeyFrame, 12)
+stroke(KeyFrame, C.stroke, 0.4, 1)
+
+local kLogo = mk("Frame", {Position = UDim2.new(0, 18, 0, 16), Size = UDim2.new(0, 36, 0, 36), BackgroundColor3 = C.panel2, BorderSizePixel = 0}, KeyFrame)
+corner(kLogo, 9)
+stroke(kLogo, C.stroke, 0.5, 1)
+mk("TextLabel", {Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "P", Font = Enum.Font.GothamBlack, TextSize = 20, TextColor3 = C.text}, kLogo)
+
+mk("TextLabel", {Position = UDim2.new(0, 64, 0, 14), Size = UDim2.new(1, -80, 0, 20), BackgroundTransparency = 1, Text = "Panda Hub", Font = Enum.Font.GothamBold, TextSize = 16, TextColor3 = C.text, TextXAlignment = Enum.TextXAlignment.Left}, KeyFrame)
+mk("TextLabel", {Position = UDim2.new(0, 64, 0, 34), Size = UDim2.new(1, -80, 0, 16), BackgroundTransparency = 1, Text = "Key System  •  Blox Fruits", Font = Enum.Font.Gotham, TextSize = 11, TextColor3 = C.dim, TextXAlignment = Enum.TextXAlignment.Left}, KeyFrame)
+
+mk("TextLabel", {Position = UDim2.new(0, 18, 0, 70), Size = UDim2.new(1, -36, 0, 18), BackgroundTransparency = 1, Text = "Введите ключ доступа", Font = Enum.Font.Gotham, TextSize = 12, TextColor3 = C.dim, TextXAlignment = Enum.TextXAlignment.Left}, KeyFrame)
+
+local KeyBox = mk("TextBox", {
+    Position = UDim2.new(0, 18, 0, 94),
+    Size = UDim2.new(1, -36, 0, 40),
+    BackgroundColor3 = C.panel,
+    BorderSizePixel = 0,
+    Text = "",
+    PlaceholderText = "PANDA-XXXX-XXXX",
+    PlaceholderColor3 = C.dim,
+    ClearTextOnFocus = false,
+    Font = Enum.Font.GothamMedium,
+    TextSize = 14,
+    TextColor3 = C.text,
+    TextXAlignment = Enum.TextXAlignment.Center,
+}, KeyFrame)
+corner(KeyBox, 8)
+local keyBoxStroke = stroke(KeyBox, C.stroke, 0.3, 1)
+
+local ActivateBtn = mk("TextButton", {
+    Position = UDim2.new(0, 18, 0, 144),
+    Size = UDim2.new(1, -36, 0, 40),
+    BackgroundColor3 = C.accent,
+    BorderSizePixel = 0,
+    Text = "Активировать",
+    Font = Enum.Font.GothamBold,
+    TextSize = 13,
+    TextColor3 = Color3.fromRGB(10, 14, 20),
+    AutoButtonColor = false,
+}, KeyFrame)
+corner(ActivateBtn, 8)
+ActivateBtn.MouseEnter:Connect(function()
+    TweenService:Create(ActivateBtn, TweenInfo.new(0.15), {BackgroundColor3 = Color3.fromRGB(165, 205, 255)}):Play()
+end)
+ActivateBtn.MouseLeave:Connect(function()
+    TweenService:Create(ActivateBtn, TweenInfo.new(0.15), {BackgroundColor3 = C.accent}):Play()
+end)
+
+local KeyStatus = mk("TextLabel", {
+    Position = UDim2.new(0, 18, 0, 192),
+    Size = UDim2.new(1, -36, 0, 18),
+    BackgroundTransparency = 1,
+    Text = "Введите один из 20 ключей",
+    Font = Enum.Font.Gotham,
+    TextSize = 11,
+    TextColor3 = C.dim,
+    TextXAlignment = Enum.TextXAlignment.Center,
+}, KeyFrame)
+
+mk("TextLabel", {
+    Position = UDim2.new(0, 0, 0, 226),
+    Size = UDim2.new(1, 0, 0, 16),
+    BackgroundTransparency = 1,
+    Text = "Panda Hub  •  private build 0020",
+    Font = Enum.Font.Gotham,
+    TextSize = 10,
+    TextColor3 = C.dim,
+    TextXAlignment = Enum.TextXAlignment.Center,
+}, KeyFrame)
+
+-- ===== ГЛАВНОЕ ОКНО (HUB) =====
+local Hub = mk("Frame", {
+    Name = "Hub",
+    Size = UDim2.new(0, 760, 0, 480),
+    Position = UDim2.new(0.5, 0, 0.5, 0),
+    AnchorPoint = Vector2.new(0.5, 0.5),
+    BackgroundColor3 = C.bg,
+    BackgroundTransparency = 0.03,
+    BorderSizePixel = 0,
+    Active = true,
+    Draggable = true,
+    ClipsDescendants = true,
+    Visible = false,
+}, ScreenGui)
+corner(Hub, 12)
+stroke(Hub, C.stroke, 0.4, 1)
+
+-- Sidebar
+local Side = mk("Frame", {Size = UDim2.new(0, 52, 1, 0), BackgroundColor3 = C.bgSide, BackgroundTransparency = 0, BorderSizePixel = 0}, Hub)
+corner(Side, 12)
+mk("TextLabel", {Position = UDim2.new(0, 0, 0, 2), Size = UDim2.new(0, 52, 0, 52), BackgroundTransparency = 1, Text = "P", Font = Enum.Font.GothamBlack, TextSize = 30, TextColor3 = C.text}, Side)
+
+local pageTitles = {"Home", "Фарм", "Ресурсы", "Телепорты", "Настройки"}
+local pageIcons = {"⌂", "⚔", "▣", "➤", "⚙"}
+local sideIcons = {}
+local currentPage = 0
+local selectPage = function(idx) end -- forward
+
+for i = 1, #pageTitles do
+    local b = mk("TextButton", {
+        Position = UDim2.new(0, 8, 0, 62 + (i - 1) * 44),
+        Size = UDim2.new(0, 36, 0, 36),
+        BackgroundColor3 = C.panel2,
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Text = pageIcons[i],
+        Font = Enum.Font.GothamBold,
+        TextSize = 18,
+        TextColor3 = C.dim,
+        AutoButtonColor = false,
+    }, Side)
+    corner(b, 10)
+    b.MouseEnter:Connect(function()
+        if currentPage ~= i then
+            b.BackgroundTransparency = 0.45
+            b.BackgroundColor3 = C.hover
+            b.TextColor3 = C.text
+        end
+    end)
+    b.MouseLeave:Connect(function()
+        if currentPage ~= i then
+            b.BackgroundTransparency = 1
+            b.BackgroundColor3 = C.panel2
+            b.TextColor3 = C.dim
+        end
+    end)
+    b.MouseButton1Click:Connect(function() selectPage(i) end)
+    sideIcons[i] = b
+end
+
+-- Top bar
+local TopTitle = mk("TextLabel", {
+    Position = UDim2.new(0, 68, 0, 10),
+    Size = UDim2.new(0, 320, 0, 28),
+    BackgroundTransparency = 1,
+    Text = "Panda Hub  /  Home",
+    Font = Enum.Font.GothamBold,
+    TextSize = 15,
+    TextColor3 = C.text,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, Hub)
+
+-- Floating icon (when hub hidden)
+local FloatBtn = mk("TextButton", {
+    Name = "FloatIcon",
+    Size = UDim2.new(0, 46, 0, 46),
+    Position = UDim2.new(1, -66, 0, 96),
+    BackgroundColor3 = C.panel,
+    BackgroundTransparency = 0.04,
+    BorderSizePixel = 0,
+    Text = "P",
+    Font = Enum.Font.GothamBlack,
+    TextSize = 20,
+    TextColor3 = C.text,
+    AutoButtonColor = false,
+    Visible = false,
+}, ScreenGui)
+corner(FloatBtn, 14)
+stroke(FloatBtn, C.accent, 0.35, 1.5)
+FloatBtn.MouseEnter:Connect(function()
+    TweenService:Create(FloatBtn, TweenInfo.new(0.15), {BackgroundColor3 = C.panel2}):Play()
+end)
+FloatBtn.MouseLeave:Connect(function()
+    TweenService:Create(FloatBtn, TweenInfo.new(0.15), {BackgroundColor3 = C.panel}):Play()
+end)
+
+local function showHub()
+    FloatBtn.Visible = false
+    Hub.Visible = true
+end
+
+local function hideHub()
+    Hub.Visible = false
+    FloatBtn.Visible = true
+end
+
+FloatBtn.MouseButton1Click:Connect(showHub)
+
+local function topBtn(text, xoff, col, cb)
+    local b = mk("TextButton", {
+        Position = UDim2.new(1, xoff, 0, 10),
+        Size = UDim2.new(0, 26, 0, 26),
+        BackgroundColor3 = C.panel2,
+        BackgroundTransparency = 0.25,
+        BorderSizePixel = 0,
+        Text = text,
+        TextColor3 = col or C.dim,
+        Font = Enum.Font.GothamBold,
+        TextSize = 13,
+        AutoButtonColor = false,
+    }, Hub)
+    corner(b, 6)
+    b.MouseEnter:Connect(function()
+        b.BackgroundTransparency = 0
+        b.TextColor3 = C.text
+    end)
+    b.MouseLeave:Connect(function()
+        b.BackgroundTransparency = 0.25
+        b.TextColor3 = col or C.dim
+    end)
+    b.MouseButton1Click:Connect(cb)
+    return b
+end
+topBtn("—", -72, C.dim, hideHub)
+topBtn("✕", -40, C.dim, hideHub)
+
+-- Статус-бар
+local HubStatus = mk("TextLabel", {
+    Position = UDim2.new(0, 66, 1, -30),
+    Size = UDim2.new(1, -132, 0, 20),
+    BackgroundTransparency = 1,
+    Text = "",
+    Font = Enum.Font.Gotham,
+    TextSize = 11,
+    TextColor3 = C.rain,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, Hub)
+
+local function setStatus(t)
+    HubStatus.Text = tostring(t or "")
+end
+
+-- Страницы
+local PagesHost = mk("Frame", {
+    Position = UDim2.new(0, 58, 0, 48),
+    Size = UDim2.new(1, -70, 1, -86),
+    BackgroundTransparency = 1,
+}, Hub)
+
+local PageFrames = {}
+for i = 1, #pageTitles do
+    local f = mk("Frame", {Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Visible = false}, PagesHost)
+    PageFrames[i] = f
+end
+
+selectPage = function(idx)
+    currentPage = idx
+    for i, f in ipairs(PageFrames) do f.Visible = (i == idx) end
+    for i, b in ipairs(sideIcons) do
+        if i == idx then
+            b.BackgroundTransparency = 0.05
+            b.BackgroundColor3 = C.panel2
+            b.TextColor3 = C.accent
+        else
+            b.BackgroundTransparency = 1
+            b.BackgroundColor3 = C.panel2
+            b.TextColor3 = C.dim
+        end
+    end
+    TopTitle.Text = "Panda Hub  /  " .. pageTitles[idx]
+end
+
+-- ===== ЭЛЕМЕНТЫ ИНТЕРФЕЙСА =====
+local function panel(parent, pos, size)
+    local f = mk("Frame", {
+        Position = pos,
+        Size = size,
+        BackgroundColor3 = C.panel,
+        BackgroundTransparency = 0.08,
+        BorderSizePixel = 0,
+    }, parent)
+    corner(f, 8)
+    stroke(f, C.stroke, 0.55, 1)
+    return f
+end
+
+local function panelHeader(p, text)
+    mk("TextLabel", {
+        Position = UDim2.new(0, 12, 0, 8),
+        Size = UDim2.new(1, -48, 0, 20),
+        BackgroundTransparency = 1,
+        Text = text,
+        Font = Enum.Font.GothamBold,
+        TextSize = 12,
+        TextColor3 = C.text,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, p)
+    mk("TextLabel", {
+        Position = UDim2.new(1, -28, 0, 7),
+        Size = UDim2.new(0, 18, 0, 20),
+        BackgroundTransparency = 1,
+        Text = "⌄",
+        Font = Enum.Font.GothamBold,
+        TextSize = 13,
+        TextColor3 = C.dim,
+        TextXAlignment = Enum.TextXAlignment.Center,
+    }, p)
+end
+
+local function panelLine(p, y, text, col)
+    return mk("TextLabel", {
+        Position = UDim2.new(0, 12, 0, y),
+        Size = UDim2.new(1, -24, 0, 16),
+        BackgroundTransparency = 1,
+        Text = text,
+        Font = Enum.Font.Gotham,
+        TextSize = 11,
+        TextColor3 = col or C.text,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, p)
+end
+
+local function richLine(parent, y, key, value)
+    return mk("TextLabel", {
+        Position = UDim2.new(0, 14, 0, y),
+        Size = UDim2.new(1, -28, 0, 16),
+        BackgroundTransparency = 1,
+        RichText = true,
+        Text = string.format("<font color='#%s'>%s:</font> <font color='#%s'>%s</font>",
+            hex(C.accent), key, hex(Color3.fromRGB(205, 215, 230)), value),
+        Font = Enum.Font.Gotham,
+        TextSize = 12,
+        TextColor3 = C.text,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, parent)
+end
+
+local function makeScrollPage(parent)
+    local s = mk("ScrollingFrame", {
+        Size = UDim2.new(1, 0, 1, 0),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        ScrollBarThickness = 4,
+        ScrollBarImageColor3 = C.accent,
+        CanvasSize = UDim2.new(0, 0, 0, 0),
+        AutomaticCanvasSize = Enum.AutomaticSize.Y,
+        ScrollingDirection = Enum.ScrollingDirection.Y,
+    }, parent)
+    mk("UIListLayout", {Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder}, s)
+    return s
+end
+
+local function makeSwitch(parent, title, key, onChange)
+    local row = mk("TextButton", {
+        Size = UDim2.new(1, -8, 0, 42),
+        BackgroundColor3 = C.panel,
+        BackgroundTransparency = 0.08,
+        BorderSizePixel = 0,
+        Text = "",
+        AutoButtonColor = false,
+    }, parent)
+    corner(row, 8)
+    stroke(row, C.stroke, 0.55, 1)
+    mk("TextLabel", {
+        Position = UDim2.new(0, 12, 0, 0),
+        Size = UDim2.new(1, -104, 1, 0),
+        BackgroundTransparency = 1,
+        Text = title,
+        Font = Enum.Font.GothamMedium,
+        TextSize = 12,
+        TextColor3 = C.text,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, row)
+    local stateLbl = mk("TextLabel", {
+        Position = UDim2.new(1, -108, 0, 0),
+        Size = UDim2.new(0, 40, 1, 0),
+        BackgroundTransparency = 1,
+        Text = "ВЫКЛ",
+        Font = Enum.Font.GothamBold,
+        TextSize = 9,
+        TextColor3 = C.dim,
+        TextXAlignment = Enum.TextXAlignment.Right,
+    }, row)
+    local pill = mk("Frame", {
+        Position = UDim2.new(1, -60, 0.5, -11),
+        Size = UDim2.new(0, 44, 0, 22),
+        BackgroundColor3 = C.panel2,
+        BorderSizePixel = 0,
+    }, row)
+    corner(pill, 11)
+    local knob = mk("Frame", {
+        Size = UDim2.new(0, 16, 0, 16),
+        Position = UDim2.new(0, 3, 0.5, -8),
+        BackgroundColor3 = C.dim,
+        BorderSizePixel = 0,
+    }, pill)
+    corner(knob, 8)
+
+    local function refresh()
+        local on = state[key] == true
+        stateLbl.Text = on and "ВКЛ" or "ВЫКЛ"
+        stateLbl.TextColor3 = on and C.green or C.dim
+        TweenService:Create(pill, TweenInfo.new(0.15), {BackgroundColor3 = on and C.green or C.panel2}):Play()
+        TweenService:Create(knob, TweenInfo.new(0.15), {
+            Position = on and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8),
+            BackgroundColor3 = on and Color3.fromRGB(15, 25, 20) or C.dim,
+        }):Play()
+    end
+
+    row.MouseEnter:Connect(function()
+        TweenService:Create(row, TweenInfo.new(0.12), {BackgroundColor3 = C.panel2}):Play()
+    end)
+    row.MouseLeave:Connect(function()
+        TweenService:Create(row, TweenInfo.new(0.12), {BackgroundColor3 = C.panel}):Play()
+    end)
+    row.MouseButton1Click:Connect(function()
+        state[key] = not state[key]
+        refresh()
+        if onChange then onChange(state[key]) end
+    end)
+    refresh()
+    return row
+end
+
+local function makeAction(parent, title, cb, accentCol)
+    local row = mk("TextButton", {
+        Size = UDim2.new(1, -8, 0, 40),
+        BackgroundColor3 = C.panel,
+        BackgroundTransparency = 0.08,
+        BorderSizePixel = 0,
+        Text = "",
+        AutoButtonColor = false,
+    }, parent)
+    corner(row, 8)
+    stroke(row, accentCol or C.stroke, accentCol and 0.25 or 0.55, 1)
+    local lbl = mk("TextLabel", {
+        Position = UDim2.new(0, 12, 0, 0),
+        Size = UDim2.new(1, -24, 1, 0),
+        BackgroundTransparency = 1,
+        Text = title,
+        Font = Enum.Font.GothamMedium,
+        TextSize = 12,
+        TextColor3 = accentCol or C.text,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, row)
+    row.MouseEnter:Connect(function()
+        TweenService:Create(row, TweenInfo.new(0.12), {BackgroundColor3 = C.panel2}):Play()
+    end)
+    row.MouseLeave:Connect(function()
+        TweenService:Create(row, TweenInfo.new(0.12), {BackgroundColor3 = C.panel}):Play()
+    end)
+    row.MouseButton1Click:Connect(function()
+        if cb then cb(row, lbl) end
+    end)
+    return row, lbl
+end
+
+-- ===== СТРАНИЦА 1: HOME =====
+local Home = PageFrames[1]
+
+local Banner = panel(Home, UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 88))
+mk("TextLabel", {
+    Position = UDim2.new(0, 14, 0, 9),
+    Size = UDim2.new(1, -28, 0, 22),
+    BackgroundTransparency = 1,
+    Text = "Welcome To Panda Hub, @" .. LP.Name .. "!",
+    Font = Enum.Font.GothamBold,
+    TextSize = 15,
+    TextColor3 = C.text,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, Banner)
+
+richLine(Banner, 35, "Game", "Blox Fruits")
+local SeaLine = richLine(Banner, 51, "Sea", "1")
+richLine(Banner, 67, "Version", "0020")
+
+local colW = 339
+local colL = 0
+local colR = 351
+
+-- Credits
+local Cred = panel(Home, UDim2.new(0, colL, 0, 100), UDim2.new(0, colW, 0, 140))
+panelHeader(Cred, "✦  Credits")
+panelLine(Cred, 36, "Made by the Panda Hub team.")
+panelLine(Cred, 53, "Thanks for using Panda Hub :p")
+panelLine(Cred, 70, "20 keys  •  private build 0020", C.dim)
+panelLine(Cred, 92, "Blox Fruits AutoFarm", C.accent)
+
+-- Game
+local GameP = panel(Home, UDim2.new(0, colR, 0, 100), UDim2.new(0, colW, 0, 140))
+panelHeader(GameP, "▣  Game")
+panelLine(GameP, 36, "Place Version: " .. tostring(game.PlaceVersion))
+local LPlayers = panelLine(GameP, 53, "Players: " .. tostring(#Players:GetPlayers()) .. " / " .. tostring(Players.MaxPlayers))
+local LTime = panelLine(GameP, 70, "In this server: 00:00")
+panelLine(GameP, 92, "Status: Keyed ✓", C.green)
+
+-- Your Stats
+local StatsP = panel(Home, UDim2.new(0, colL, 0, 250), UDim2.new(0, colW, 0, 140))
+panelHeader(StatsP, "☺  Your Stats")
+local LLevel = panelLine(StatsP, 36, "Level: —")
+local LBeli = panelLine(StatsP, 52, "Beli: —")
+local LFrag = panelLine(StatsP, 68, "Fragments: —")
+local LFruit = panelLine(StatsP, 84, "Fruit: —")
+local LRace = panelLine(StatsP, 100, "Race: —")
+
+-- Blox Fruits (features)
+local FeatP = panel(Home, UDim2.new(0, colR, 0, 250), UDim2.new(0, colW, 0, 140))
+panelHeader(FeatP, "◈  Blox Fruits")
+mk("TextLabel", {
+    Position = UDim2.new(0, 12, 0, 32),
+    Size = UDim2.new(1, -24, 0, 16),
+    BackgroundTransparency = 1,
+    RichText = true,
+    Text = string.format("<font color='#%s'>●</font> <font color='#%s'>Working & Updated</font>", hex(C.green), hex(C.dim)),
+    Font = Enum.Font.Gotham,
+    TextSize = 11,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, FeatP)
+local featNames = {"Auto Farm", "Auto Boss", "Auto Mastery", "Auto Fish", "Teleports / ESP"}
+for i, nm in ipairs(featNames) do
+    mk("TextLabel", {
+        Position = UDim2.new(0, 16, 0, 50 + (i - 1) * 16),
+        Size = UDim2.new(1, -32, 0, 16),
+        BackgroundTransparency = 1,
+        RichText = true,
+        Text = string.format("<font color='#%s'>●</font>  %s", hex(C.green), nm),
+        Font = Enum.Font.Gotham,
+        TextSize = 11,
+        TextColor3 = C.text,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, FeatP)
+end
+
+-- ===== СТРАНИЦА 2: ФАРМ =====
+local Farm = PageFrames[2]
+local farmScroll = makeScrollPage(Farm)
+makeSwitch(farmScroll, "🌫  Автофарм", "autoFarm")
+makeSwitch(farmScroll, "👹  Авто-босс", "autoBoss")
+makeSwitch(farmScroll, "⚔  Авто-мастерство", "autoMastery")
+
+local weaponTypes = {"Melee", "Sword", "Gun", "Fruit"}
+makeAction(farmScroll, "🗡  Тип оружия: " .. state.masteryType, function(row, lbl)
+    local idx = 1
+    for i, t in ipairs(weaponTypes) do
+        if t == state.masteryType then idx = i break end
+    end
+    idx = idx % #weaponTypes + 1
+    state.masteryType = weaponTypes[idx]
+    lbl.Text = "🗡  Тип оружия: " .. state.masteryType
+end)
+
+makeSwitch(farmScroll, "🐟  Авто-рыбалка", "autoFish", function(on)
+    if on then startFishLoop() end
+end)
+
+makeAction(farmScroll, "➤  TP Factory Raid", function()
+    local v, part = findIslandModel("Factory")
+    if v and part then
+        teleportTo(part.Position)
+        setStatus("TP: Factory")
+    else
+        setStatus("Factory не найден")
+    end
+end)
+makeAction(farmScroll, "➤  TP Pirate Village", function()
+    local v, part = findIslandModel("Pirate Village")
+    if v and part then
+        teleportTo(part.Position)
+        setStatus("TP: Pirate Village")
+    else
+        setStatus("Pirate Village не найден")
+    end
+end)
+
+-- ===== СТРАНИЦА 3: РЕСУРСЫ =====
+local Res = PageFrames[3]
+local resScroll = makeScrollPage(Res)
+makeSwitch(resScroll, "📦  Сундуки", "autoChest")
+makeSwitch(resScroll, "🍓  Ягоды", "autoBerry")
+makeSwitch(resScroll, "🦴  Кости", "autoBone")
+makeSwitch(resScroll, "🧱  Материалы", "autoMaterial")
+
+-- ===== СТРАНИЦА 4: ТЕЛЕПОРТЫ =====
+local TP = PageFrames[4]
+local tpSea = 1
+local seaButtons = {}
+
+local function refreshSeaButtons()
+    for i, b in ipairs(seaButtons) do
+        if i == tpSea then
+            b.BackgroundColor3 = C.panel2
+            b.BackgroundTransparency = 0.05
+            b.TextColor3 = C.accent
+        else
+            b.BackgroundColor3 = C.panel
+            b.BackgroundTransparency = 0.15
+            b.TextColor3 = C.dim
+        end
+    end
+end
+
+local tpList = mk("ScrollingFrame", {
+    Position = UDim2.new(0, 0, 0, 40),
+    Size = UDim2.new(1, 0, 1, -40),
+    BackgroundTransparency = 1,
+    BorderSizePixel = 0,
+    ScrollBarThickness = 4,
+    ScrollBarImageColor3 = C.accent,
+    CanvasSize = UDim2.new(0, 0, 0, 0),
+    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    ScrollingDirection = Enum.ScrollingDirection.Y,
+}, TP)
+mk("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, tpList)
+
+local function fillTP(sea)
+    for _, ch in ipairs(tpList:GetChildren()) do
+        if ch:IsA("TextButton") then ch:Destroy() end
+    end
+    local list = seas[sea].islands
+    for _, name in ipairs(list) do
+        makeAction(tpList, "➤  " .. name, function()
+            local v, part = findIslandModel(name)
+            if v and part then
+                teleportTo(part.Position)
+                setStatus("TP: " .. name)
+            else
+                setStatus("Не найден: " .. name)
+            end
+        end)
+    end
+end
+
+for i = 1, 3 do
+    local b = mk("TextButton", {
+        Position = UDim2.new(0, (i - 1) * 108, 0, 0),
+        Size = UDim2.new(0, 100, 0, 30),
+        BackgroundColor3 = C.panel,
+        BackgroundTransparency = 0.15,
+        BorderSizePixel = 0,
+        Text = i .. " Море",
+        Font = Enum.Font.GothamMedium,
+        TextSize = 12,
+        TextColor3 = C.dim,
+        AutoButtonColor = false,
+    }, TP)
+    corner(b, 8)
+    stroke(b, C.stroke, 0.6, 1)
+    b.MouseButton1Click:Connect(function()
+        tpSea = i
+        refreshSeaButtons()
+        fillTP(i)
+    end)
+    seaButtons[i] = b
+end
+
+-- ===== СТРАНИЦА 5: НАСТРОЙКИ =====
+local Set = PageFrames[5]
+local setScroll = makeScrollPage(Set)
+
+makeSwitch(setScroll, "👁  ESP игроков", "esp", function(on)
+    setESPEnabled(on)
+end)
+
+local infoRow, infoLbl = makeAction(setScroll, "⛆  Скорость: 16   •   ☁ Прыжок: 50", function() end)
+local function refreshMove()
+    if infoLbl then
+        infoLbl.Text = string.format("⛆  Скорость: %d   •   ☁ Прыжок: %d", state.speed, state.jump)
+    end
+end
+makeAction(setScroll, "⛆  Speed +20", function()
+    state.speed = math.min(state.speed + 20, 200)
+    refreshMove()
+end)
+makeAction(setScroll, "⛆  Speed -20", function()
+    state.speed = math.max(state.speed - 20, 16)
+    refreshMove()
+end)
+makeAction(setScroll, "☁  Jump +50", function()
+    state.jump = math.min(state.jump + 50, 300)
+    refreshMove()
+end)
+makeAction(setScroll, "☁  Jump -50", function()
+    state.jump = math.max(state.jump - 50, 50)
+    refreshMove()
+end)
+makeSwitch(setScroll, "✨  Auto Skill", "autoSkill")
+
+-- ===== ОТКРЫТИЕ ХАБА ПОСЛЕ КЛЮЧА =====
+local function openHub()
+    if KeyFrame then
+        local kf = KeyFrame
+        KeyFrame = nil
+        kf:Destroy()
+    end
+    showHub()
+    selectPage(1)
+    setStatus("Ключ активирован. Добро пожаловать, " .. LP.Name .. "!")
+end
+
+local function normalizeKey(s)
+    return (tostring(s or ""):gsub("%s+", "")):upper()
+end
+
+local shaking = false
+local function shakeKey()
+    if shaking or not KeyFrame then return end
+    shaking = true
+    local base = KeyFrame.Position
+    for i = 1, 4 do
+        local off = (i % 2 == 1) and 10 or -10
+        TweenService:Create(KeyFrame, TweenInfo.new(0.05), {Position = base + UDim2.new(0, off, 0, 0)}):Play()
+        task.wait(0.05)
+    end
+    TweenService:Create(KeyFrame, TweenInfo.new(0.05), {Position = base}):Play()
+    shaking = false
+end
+
+local function tryActivate()
+    if not KeyFrame then return end
+    local key = normalizeKey(KeyBox.Text)
+    if key == "" then
+        KeyStatus.Text = "Введи ключ"
+        KeyStatus.TextColor3 = C.red
+        return
+    end
+    if KEYS[key] then
+        KeyStatus.Text = "Ключ принят ✓ Загрузка..."
+        KeyStatus.TextColor3 = C.green
+        ActivateBtn.Text = "Доступ разрешён"
+        task.wait(0.45)
+        openHub()
+    else
+        KeyStatus.Text = "Неверный ключ"
+        KeyStatus.TextColor3 = C.red
+        shakeKey()
+    end
+end
+
+ActivateBtn.MouseButton1Click:Connect(tryActivate)
+KeyBox.Focused:Connect(function()
+    keyBoxStroke.Color = C.accent
+    keyBoxStroke.Transparency = 0.1
+end)
+KeyBox.FocusLost:Connect(function(enterPressed)
+    keyBoxStroke.Color = C.stroke
+    keyBoxStroke.Transparency = 0.3
+    if enterPressed then tryActivate() end
+end)
+
+-- ===== ЦИКЛЫ ФАРМА =====
 local lastFarm = 0
 local lastBoss = 0
 local lastMastery = 0
@@ -577,9 +1228,10 @@ local attackCounter = 0
 RunService.Heartbeat:Connect(function()
     local now = tick()
     local char = LP.Character
-    if char and char:FindFirstChild("Humanoid") then
-        char.Humanoid.WalkSpeed = state.speed
-        char.Humanoid.JumpPower = state.jump
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if hum then
+        hum.WalkSpeed = state.speed
+        hum.JumpPower = state.jump
     end
 
     if state.autoFarm and now - lastFarm > 0.12 then
@@ -589,7 +1241,7 @@ RunService.Heartbeat:Connect(function()
             local hrp = enemy:FindFirstChild("HumanoidRootPart")
             local root = char and char:FindFirstChild("HumanoidRootPart")
             if hrp and root then
-                root.CFrame = CFrame.new(hrp.Position + Vector3.new(0,4,4), hrp.Position)
+                root.CFrame = CFrame.new(hrp.Position + Vector3.new(0, 4, 4), hrp.Position)
                 attackOnce(false)
                 attackCounter = attackCounter + 1
                 setStatus(string.format("Фарм: %s | %.0f | атак %d", enemy.Name, dist or 0, attackCounter))
@@ -606,7 +1258,7 @@ RunService.Heartbeat:Connect(function()
             local hrp = boss:FindFirstChild("HumanoidRootPart")
             local root = char and char:FindFirstChild("HumanoidRootPart")
             if hrp and root then
-                root.CFrame = CFrame.new(hrp.Position + Vector3.new(0,4,4), hrp.Position)
+                root.CFrame = CFrame.new(hrp.Position + Vector3.new(0, 4, 4), hrp.Position)
                 attackOnce(false)
                 setStatus(string.format("Босс: %s | %.0f", boss.Name, dist or 0))
             end
@@ -622,7 +1274,7 @@ RunService.Heartbeat:Connect(function()
             local hrp = enemy:FindFirstChild("HumanoidRootPart")
             local root = char and char:FindFirstChild("HumanoidRootPart")
             if hrp and root then
-                root.CFrame = CFrame.new(hrp.Position + Vector3.new(0,4,4), hrp.Position)
+                root.CFrame = CFrame.new(hrp.Position + Vector3.new(0, 4, 4), hrp.Position)
                 attackOnce(true)
                 setStatus(string.format("Мастерство (%s): %s", state.masteryType, enemy.Name))
             end
@@ -637,7 +1289,7 @@ RunService.Heartbeat:Connect(function()
         if state.autoChest then res, dist = findResource({"Chest"}, 800) end
         if not res and state.autoBerry then res, dist = findResource({"Berry"}, 800) end
         if not res and state.autoBone then res, dist = findResource({"Bone"}, 800) end
-        if not res and state.autoMaterial then res, dist = findResource({"Material","Leather","Iron","Wood","Obsidian","Magma Ore","Fish Tail","Angel Wings","Dragon Scale","Gun Powder","String","Pirate Belt","Demonic Wisp","Conjured Cocoa","Mini Tushita","Rainbow Reindeer"}, 800) end
+        if not res and state.autoMaterial then res, dist = findResource(MATERIAL_KEYWORDS, 800) end
         if res then
             local p = res.PrimaryPart or res:FindFirstChild("HumanoidRootPart") or res:FindFirstChildWhichIsA("BasePart")
             if p then
@@ -647,13 +1299,42 @@ RunService.Heartbeat:Connect(function()
                     task.wait(0.03)
                     VIM:SendKeyEvent(false, "E", false, game)
                 end)
-                setStatus("Ресурс: "..res.Name)
+                setStatus("Ресурс: " .. res.Name)
             end
         end
     end
 end)
 
+-- ===== ОБНОВЛЕНИЕ HOME =====
+task.spawn(function()
+    local started = tick()
+    while ScreenGui.Parent do
+        local elapsed = math.floor(tick() - started)
+        local mins = math.floor(elapsed / 60)
+        local secs = elapsed % 60
+        LTime.Text = string.format("In this server: %02d:%02d", mins, secs)
+        LPlayers.Text = string.format("Players: %d / %d", #Players:GetPlayers(), Players.MaxPlayers)
+
+        local lvl = getStat({"Level"})
+        LLevel.Text = "Level: " .. (lvl ~= nil and tostring(lvl) or "—")
+        LBeli.Text = "Beli: " .. fmtNum(getStat({"Beli", "Money"}))
+        LFrag.Text = "Fragments: " .. fmtNum(getStat({"Fragments"}))
+        LFruit.Text = "Fruit: " .. getFruitName()
+        LRace.Text = "Race: " .. getRace()
+
+        SeaLine.Text = string.format("<font color='#%s'>Sea:</font> <font color='#%s'>%s</font>",
+            hex(C.accent), hex(Color3.fromRGB(205, 215, 230)), getSea())
+
+        task.wait(1)
+    end
+end)
+
 -- ===== СТАРТ =====
-selectTab(1)
+refreshSeaButtons()
 fillTP(1)
+selectPage(1)
 setStatus("Готово. Выбери режим.")
+pcall(function()
+    task.wait(0.2)
+    KeyBox:CaptureFocus()
+end)
